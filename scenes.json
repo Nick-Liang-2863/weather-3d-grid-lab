@@ -1,0 +1,167 @@
+{
+  "schema": {
+    "name": "string",
+    "desc": "string",
+    "grid": {
+      "Nx": "int",
+      "Ny": "int",
+      "Nz": "int"
+    },
+    "params": {
+      "dt": "float",
+      "kappa": "float",
+      "RH0": "float",
+      "C0": "float",
+      "alphaCondense": "float",
+      "betaPrecip": "float",
+      "Tsnow": "float",
+      "solarPeriod": "float",
+      "solarPhase": "float",
+      "solarHeat": "float",
+      "nightCool": "float",
+      "wind": {
+        "base": [
+          0,
+          0,
+          0
+        ],
+        "shearY": "float",
+        "updraft": "float",
+        "vort": "float"
+      },
+      "init": {
+        "T0": "float",
+        "TGradX": "float",
+        "TGradY": "float",
+        "q0": "float",
+        "qGradX": "float",
+        "cloud0": "float"
+      }
+    }
+  },
+  "scenes": [
+    {
+      "name": "cold_front",
+      "title": "冷锋过境",
+      "desc": "风向切变 + 温度梯度 + 降水带：暖区被冷空气推进，锋面附近 RH 上升→凝结→云→降水带。",
+      "grid": {
+        "Nx": 48,
+        "Ny": 48,
+        "Nz": 24
+      },
+      "params": {
+        "dt": 0.08,
+        "kappa": 0.02,
+        "RH0": 0.92,
+        "C0": 0.22,
+        "alphaCondense": 0.8,
+        "betaPrecip": 0.6,
+        "Tsnow": -1.0,
+        "solarPeriod": 60.0,
+        "solarPhase": 0.0,
+        "solarHeat": 0.08,
+        "nightCool": 0.05,
+        "wind": {
+          "base": [
+            0.9,
+            0.1,
+            0.0
+          ],
+          "shearY": -0.015,
+          "updraft": 0.15,
+          "vort": 0.35
+        },
+        "init": {
+          "T0": 10.0,
+          "TGradX": -0.22,
+          "TGradY": 0.0,
+          "q0": 0.012,
+          "qGradX": 8e-05,
+          "cloud0": 0.02
+        }
+      }
+    },
+    {
+      "name": "warm_moist_lift",
+      "title": "暖湿气流抬升",
+      "desc": "高湿暖气团遇到抬升（上升运动 w>0）：随高度冷却，RH 更易超过阈值→云/雨生成。",
+      "grid": {
+        "Nx": 44,
+        "Ny": 44,
+        "Nz": 26
+      },
+      "params": {
+        "dt": 0.075,
+        "kappa": 0.018,
+        "RH0": 0.9,
+        "C0": 0.18,
+        "alphaCondense": 0.9,
+        "betaPrecip": 0.55,
+        "Tsnow": 0.0,
+        "solarPeriod": 80.0,
+        "solarPhase": 0.4,
+        "solarHeat": 0.06,
+        "nightCool": 0.04,
+        "wind": {
+          "base": [
+            0.55,
+            0.25,
+            0.0
+          ],
+          "shearY": 0.01,
+          "updraft": 0.32,
+          "vort": 0.15
+        },
+        "init": {
+          "T0": 18.0,
+          "TGradX": 0.0,
+          "TGradY": -0.08,
+          "q0": 0.018,
+          "qGradX": 5e-05,
+          "cloud0": 0.03
+        }
+      }
+    },
+    {
+      "name": "night_radiative_cooling",
+      "title": "夜间辐射降温（雾/低云）",
+      "desc": "夜间近地层持续冷却：T↓ → q_s(T)↓ → RH↑，容易触发凝结，形成雾/低云。",
+      "grid": {
+        "Nx": 48,
+        "Ny": 48,
+        "Nz": 20
+      },
+      "params": {
+        "dt": 0.085,
+        "kappa": 0.03,
+        "RH0": 0.88,
+        "C0": 0.12,
+        "alphaCondense": 0.75,
+        "betaPrecip": 0.25,
+        "Tsnow": -5.0,
+        "solarPeriod": 120.0,
+        "solarPhase": 3.14,
+        "solarHeat": 0.02,
+        "nightCool": 0.09,
+        "wind": {
+          "base": [
+            0.25,
+            0.05,
+            0.0
+          ],
+          "shearY": 0.0,
+          "updraft": 0.05,
+          "vort": 0.1
+        },
+        "init": {
+          "T0": 6.0,
+          "TGradX": 0.0,
+          "TGradY": 0.0,
+          "q0": 0.0105,
+          "qGradX": 0.0,
+          "cloud0": 0.01
+        }
+      }
+    }
+  ]
+}

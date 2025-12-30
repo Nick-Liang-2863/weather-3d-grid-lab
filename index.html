@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>3D Grid Weather Lab (Front-end Only)</title>
+  <style>
+    :root { --bg:#0b1020; --panel:#121a33; --fg:#e8ecff; --muted:#9aa6d6; --accent:#7aa2ff; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+           background: var(--bg); color: var(--fg); overflow:hidden; }
+    #app { display:grid; grid-template-columns: 360px 1fr 360px; height:100vh; }
+    .panel { background: rgba(18,26,51,0.92); border-right: 1px solid rgba(255,255,255,0.06); padding:12px 12px 10px 12px; overflow:auto; }
+    #right { border-left: 1px solid rgba(255,255,255,0.06); border-right:none; }
+    #view { position:relative; }
+    #canvas3d { width:100%; height:100%; display:block; }
+    h2,h3 { margin:10px 0 8px; font-weight:650; }
+    .row { display:flex; gap:8px; align-items:center; margin:8px 0; }
+    .row label { width:120px; color: var(--muted); font-size: 12px; }
+    .row input[type="range"] { flex:1; }
+    .row input[type="number"], .row select { width:120px; background:#0d1430; color:var(--fg); border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:6px 8px; }
+    button { background:#1b2a5a; color:var(--fg); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:8px 10px; cursor:pointer; }
+    button:hover { border-color: rgba(122,162,255,0.6); }
+    .btns { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+    .pill { display:inline-block; padding:3px 8px; border:1px solid rgba(255,255,255,0.12); border-radius:999px; color:var(--muted); font-size:12px; }
+    .small { color: var(--muted); font-size:12px; line-height:1.35; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    #colorbar { width:100%; height:46px; background:#0d1430; border:1px solid rgba(255,255,255,0.12); border-radius:10px; }
+    #ts { width:100%; height:180px; background:#0d1430; border:1px solid rgba(255,255,255,0.12); border-radius:10px; }
+    .hr { height:1px; background:rgba(255,255,255,0.06); margin:10px 0; }
+    .warn { color:#ffd479; }
+    .ok { color:#98ffb3; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="panel" id="left">
+    <h2>3D Weather Lab</h2>
+    <div class="small">
+      纯前端、零安装依赖。强调：<span class="pill">可解释</span><span class="pill">可交互</span><span class="pill">可复现</span><br/>
+      教学向简化物理，不追求业务级数值预报。
+    </div>
+
+    <div class="hr"></div>
+    <h3>时间控制</h3>
+    <div class="btns">
+      <button id="btnStart">Start</button>
+      <button id="btnPause">Pause</button>
+      <button id="btnStep">Step</button>
+      <button id="btnReset">Reset</button>
+    </div>
+    <div class="row"><label>dt (s)</label><input id="dt" type="number" min="0.01" step="0.01" value="0.08"/></div>
+    <div class="row"><label>速度倍率</label><input id="speed" type="number" min="0.1" step="0.1" value="1.0"/></div>
+    <div class="row"><label>总时长 (s)</label><input id="tmax" type="number" min="1" step="1" value="9999"/></div>
+    <div class="row"><label>仿真时间</label><div class="mono" id="tLabel">t = 0.00 s</div></div>
+    <div class="row"><label>CFL 状态</label><div class="mono" id="cflLabel">-</div></div>
+
+    <div class="hr"></div>
+    <h3>场景预设（可复现）</h3>
+    <div class="btns" id="sceneButtons"></div>
+    <div class="small" id="sceneDesc"></div>
+
+    <div class="hr"></div>
+    <h3>扰动（注入）</h3>
+    <div class="small">在视图中 <b>Shift+单击</b> 注入；范围与强度可调。</div>
+    <div class="row">
+      <label>注入类型</label>
+      <select id="injectType">
+        <option value="heat">热量 (ΔT)</option>
+        <option value="moist">水汽 (Δq)</option>
+      </select>
+    </div>
+    <div class="row"><label>半径 (格)</label><input id="injectR" type="range" min="1" max="10" step="1" value="4"/></div>
+    <div class="row"><label>强度</label><input id="injectA" type="range" min="-1" max="1" step="0.01" value="0.4"/></div>
+
+    <div class="hr"></div>
+    <h3>可视化设置</h3>
+    <div class="row">
+      <label>变量图层</label>
+      <select id="varSelect">
+        <option value="cloud">云量 / 云水 cloud</option>
+        <option value="precip">降水率 precip</option>
+        <option value="T">温度 T (°C)</option>
+        <option value="RH">相对湿度 RH</option>
+        <option value="q">比湿 q</option>
+        <option value="wind">风速 |V|</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>切面方向</label>
+      <select id="sliceAxis">
+        <option value="z">XY（按 z 堆叠）</option>
+        <option value="y">XZ（按 y 堆叠）</option>
+        <option value="x">YZ（按 x 堆叠）</option>
+      </select>
+    </div>
+    <div class="row"><label>切面数量</label><input id="sliceCount" type="range" min="4" max="24" step="1" value="12"/></div>
+    <div class="row"><label>切面间距</label><input id="sliceStride" type="range" min="1" max="4" step="1" value="1"/></div>
+    <div class="row"><label>粒子数</label><input id="particleN" type="number" min="200" step="100" value="1200"/></div>
+
+    <div class="hr"></div>
+    <h3>导出 / 复现</h3>
+    <div class="btns">
+      <button id="btnExport">导出当前场 JSON</button>
+      <button id="btnShot">导出截图</button>
+      <button id="btnLink">复制分享链接</button>
+    </div>
+    <div class="small">
+      分享链接将把当前参数编码到 URL query 中（同场景、同参数可复现实验）。
+    </div>
+  </div>
+
+  <div id="view">
+    <canvas id="canvas3d"></canvas>
+  </div>
+
+  <div class="panel" id="right">
+    <h3>解释面板（因果链条）</h3>
+    <div class="small" id="explain">
+      <div class="mono">
+        T → e<sub>s</sub>(T) → RH → condensation → cloud → precip
+      </div>
+      <div class="hr"></div>
+      <div>
+        <b>饱和水汽压（简化）</b>：
+        e<sub>s</sub>(T) ≈ 6.112·exp(17.67·T/(T+243.5)) （T: °C）
+      </div>
+      <div>
+        <b>相对湿度</b>：
+        RH = clamp( q / q<sub>s</sub>(T), 0, 1.5 )，q<sub>s</sub>(T) ∝ e<sub>s</sub>(T)
+      </div>
+      <div>
+        若 RH &gt; RH0：condense = α(RH−RH0)，生成 cloud 并消耗 q
+      </div>
+      <div>
+        若 cloud &gt; C0：precip = β(cloud−C0)，降水消耗 cloud
+      </div>
+      <div class="hr"></div>
+      <div>
+        <b>辐射/日夜</b>：near-surface 加热项 ∝ max(0, sin(2π·t/P + φ))，夜间冷却项常量。
+      </div>
+      <div class="hr"></div>
+      <div class="small warn">
+        注：这是教学向“自洽玩具模型”。它强调可解释与稳定性，而非真实数值预报精度。
+      </div>
+    </div>
+
+    <div class="hr"></div>
+    <h3>色标</h3>
+    <canvas id="colorbar"></canvas>
+    <div class="small" id="unitLabel">-</div>
+
+    <div class="hr"></div>
+    <h3>点选网格点时间序列</h3>
+    <div class="small">单击选点；Shift+单击注入扰动。</div>
+    <div class="row"><label>选点</label><div class="mono" id="pickLabel">none</div></div>
+    <canvas id="ts"></canvas>
+    <div class="small" id="tsHint">将绘制当前选择变量的时间序列（最近 ~240 步）。</div>
+  </div>
+</div>
+
+<script type="module">
+  import { boot } from "./js/main.js";
+  boot();
+</script>
+</body>
+</html>
